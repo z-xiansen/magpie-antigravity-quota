@@ -9,7 +9,6 @@ const words = chinese ? {
   refresh: '刷新用量', loading: '正在查询…', empty: '官方 CLI 暂未返回可显示的额度。',
   initial: '点击「刷新用量」读取当前额度。', updated: '上次查询', reset: '重置时间', noReset: '暂无重置时间',
   weekly: '每周额度', '5h': '5 小时额度', remaining: (value) => `剩余 ${value}`,
-  helpTitle: '登录或切换 Google 账号',
   errors: {
     missing_cli: '找不到 Antigravity CLI。请先安装官方 CLI，重新打开 Magpie 后再试。',
     old_cli: '请将官方 Antigravity CLI 更新到 1.5.22 或更高版本。',
@@ -28,7 +27,6 @@ const words = chinese ? {
   refresh: 'Refresh quota', loading: 'Checking quota…', empty: 'The official CLI returned no quota to display.',
   initial: 'Select Refresh quota to read your current limits.', updated: 'Last checked', reset: 'Resets', noReset: 'Reset time unavailable',
   weekly: 'Weekly limit', '5h': '5-hour limit', remaining: (value) => `${value} remaining`,
-  helpTitle: 'Sign in or switch Google accounts',
   errors: {
     missing_cli: 'Install the official Antigravity CLI, then reopen Magpie.',
     old_cli: 'Update the official Antigravity CLI to 1.5.22 or later.',
@@ -54,12 +52,11 @@ const number = new Intl.NumberFormat(document.documentElement.lang, { maximumFra
 document.title = words.title;
 byId('title').textContent = words.title;
 byId('subtitle').textContent = words.subtitle;
-byId('help-title').textContent = words.helpTitle;
 refresh.textContent = words.refresh;
 status.textContent = words.initial;
 if (!chinese) {
   // Fixed help text. Values from the CLI are always inserted as text.
-  byId('help-guide').innerHTML = 'Run <code>agy</code> in a terminal and follow Google’s sign-in prompts. Use <code>/logout</code> and <code>/login</code> inside the CLI to switch accounts. Then return here and refresh.';
+  byId('help-guide').innerHTML = 'Run <code>agy</code> in a terminal to sign in with Google. To switch accounts, use <code>/logout</code> and <code>/login</code> in the CLI, then refresh.';
 }
 
 function element(tag, className, text = '') {
@@ -96,7 +93,6 @@ function quotaCard(group) {
 function reportError(code) {
   status.dataset.error = '';
   status.textContent = words.errors[code] || words.errors.cli_failed;
-  if (code === 'sign_in') byId('help').open = true;
 }
 
 refresh.addEventListener('click', async () => {
