@@ -31,6 +31,20 @@ test('skips unreported quota windows without treating them as zero', () => {
   assert.throws(() => parseUsage('{"usage":{"total_tokens":0}}'), { code: 'bad_output' });
 });
 
+test('classifies CLI failures without returning raw diagnostics', () => {
+  const failures = [
+    [{ message: 'Failed to fetch server config: EOF' }, 'network'],
+    ['request failed: read tcp: connection reset by peer', 'network'],
+    [{ code: 'UNAVAILABLE', message: 'Service temporarily offline' }, 'service_unavailable'],
+    [{ code: 429, message: 'Request limit exceeded' }, 'rate_limited'],
+    [{ code: 403, message: 'Request denied after an earlier EOF' }, 'access_denied'],
+    [{ code: 'UNAUTHENTICATED', message: 'Please sign in first' }, 'sign_in'],
+  ];
+  for (const [error, code] of failures) {
+    assert.throws(() => parseUsage(JSON.stringify({ status: 'ERROR', error })), { code, message: code });
+  }
+});
+
 test('permits only a local dashboard refresh authenticated by its page token', async (t) => {
   let reads = 0;
   const server = await startServer({ port: 0, readQuota: async () => {

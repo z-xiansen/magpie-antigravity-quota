@@ -10,10 +10,20 @@ function failure(code) {
 
 function cliFailure(output) {
   if (/gemini api key|\bGEMINI_API_KEY\b/i.test(output)) return failure('api_key');
-  if (/disabled in this account|eligibility check failed|permission_denied|not eligible/i.test(output)) return failure('access_denied');
-  if (/not (?:logged|signed) in|(?:sign|log)[ -]?in required|please (?:sign|log) in|no (?:active|saved) (?:account|session)|unauthenticated/i.test(output)) {
+  if (/disabled in this account|permission_denied|not eligible|\b(?:status|code|http)"?\s*[:=(]?\s*403\b/i.test(output)) return failure('access_denied');
+  if (/not (?:logged|signed) in|(?:sign|log)[ -]?in required|please (?:sign|log) in|no (?:active|saved) (?:account|session)|unauthenticated|\b(?:status|code|http)"?\s*[:=(]?\s*401\b/i.test(output)) {
     return failure('sign_in');
   }
+  if (/\bRESOURCE_EXHAUSTED\b|\b(?:status|code|http)"?\s*[:=(]?\s*429\b|too many requests/i.test(output)) {
+    return failure('rate_limited');
+  }
+  if (/\bUNAVAILABLE\b/.test(output) || /\b(?:status|code|http)"?\s*[:=(]?\s*50[0234]\b|service unavailable/i.test(output)) {
+    return failure('service_unavailable');
+  }
+  if (/\b(?:EOF|ECONNRESET|ECONNABORTED|ETIMEDOUT|i\/o timeout|connection reset|remote end closed|deadline exceeded)\b/i.test(output)) {
+    return failure('network');
+  }
+  if (/eligibility check failed/i.test(output)) return failure('access_denied');
   return failure('cli_failed');
 }
 
@@ -29,7 +39,8 @@ export function parseUsage(output) {
     throw failure('bad_output');
   }
   if (typeof parsed?.status === 'string' && parsed.status.toUpperCase() !== 'SUCCESS') {
-    throw cliFailure(`${parsed.error?.message ?? ''}\n${parsed.response ?? ''}`);
+    const detail = typeof parsed.error === 'string' ? parsed.error : parsed.error?.message ?? '';
+    throw cliFailure(`code ${parsed.error?.code ?? ''}\n${detail}\n${parsed.response ?? ''}`);
   }
   const groups = parsed?.command?.data?.groups;
   if (parsed?.command?.name !== 'usage' || !Array.isArray(groups)) throw failure('bad_output');
@@ -116,5 +127,13 @@ async function verifyAgyVersion(binary) {
 export async function readOfficialQuota() {
   const binary = await findAgy();
   await verifyAgyVersion(binary);
-  return parseUsage(await agy(binary, ['usage', '--json'], 30_000));
+  const deadline = performance.now() + 30_000;
+  const query = async (timeout) => parseUsage(await agy(binary, ['usage', '--json'], timeout));
+  try {
+    return await query(30_000);
+  } catch (error) {
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining < 8_000 || !['network', 'service_unavailable'].includes(error?.code)) throw error;
+    return query(remaining);
+  }
 }

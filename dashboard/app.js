@@ -17,6 +17,9 @@ const words = chinese ? {
     sign_in: '请先在官方 Antigravity CLI 登录 Google 账号。',
     api_key: '该命令不提供 Gemini API 密钥用量。请到 Google AI Studio 查询。',
     access_denied: 'Antigravity 拒绝了此账号的查询，请在官方客户端查看详细状态。',
+    network: '官方 CLI 查询时连接中断，请稍后重试。',
+    service_unavailable: 'Google 的额度查询服务暂不可用，请稍后重试。',
+    rate_limited: 'Google 限制了本次额度查询，请稍后再试。',
     timeout: '查询超时，请稍后再试。',
     bad_output: '无法识别 CLI 返回的额度，请在终端运行 agy usage 确认当前状态。',
     cli_failed: '查询失败。请在终端运行 agy usage 查看官方提示。',
@@ -36,6 +39,9 @@ const words = chinese ? {
     sign_in: 'Sign in with Google in the official Antigravity CLI first.',
     api_key: 'To see Gemini API key usage, open Google AI Studio.',
     access_denied: 'Antigravity declined this account’s query. Open the official client for details.',
+    network: 'The official CLI connection dropped during the quota check. Try again shortly.',
+    service_unavailable: 'Google’s quota service is temporarily unavailable. Try again shortly.',
+    rate_limited: 'Google rate-limited the quota check. Try again later.',
     timeout: 'The quota check timed out. Try again shortly.',
     bad_output: 'The quota format was unexpected. Run agy usage in a terminal to check your account.',
     cli_failed: 'The quota check failed. Run agy usage in a terminal for details.',
@@ -48,6 +54,7 @@ const byId = (id) => document.getElementById(id);
 const refresh = byId('refresh');
 const status = byId('status');
 const groups = byId('groups');
+let lastReading = '';
 const token = document.querySelector('meta[name="quota-token"]').content;
 const date = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
 const number = new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 2 });
@@ -134,16 +141,20 @@ function quotaCard(group) {
 }
 
 function reportError(code) {
-  groups.replaceChildren();
-  groups.hidden = true;
+  if (!['network', 'service_unavailable', 'rate_limited', 'timeout', 'too_soon', 'connection'].includes(code)) {
+    groups.replaceChildren();
+    groups.hidden = true;
+    lastReading = '';
+  }
   status.dataset.error = '';
-  status.textContent = words.errors[code] || words.errors.cli_failed;
+  const message = words.errors[code] || words.errors.cli_failed;
+  status.textContent = lastReading ? `${message} · ${lastReading}` : message;
 }
 
 refresh.addEventListener('click', async () => {
   refresh.disabled = true;
   delete status.dataset.error;
-  status.textContent = groups.hidden ? words.loading : `${words.loading} · ${status.textContent}`;
+  status.textContent = lastReading ? `${words.loading} · ${lastReading}` : words.loading;
   try {
     const response = await fetch('refresh', {
       method: 'POST', headers: { 'X-Quota-Token': token },
@@ -153,7 +164,8 @@ refresh.addEventListener('click', async () => {
     groups.replaceChildren(...result.groups.map(quotaCard));
     updateCountdowns();
     groups.hidden = !result.groups.length;
-    status.textContent = groups.hidden ? words.empty : `${words.updated} · ${date.format(new Date(result.checkedAt))}`;
+    lastReading = groups.hidden ? '' : `${words.updated} · ${date.format(new Date(result.checkedAt))}`;
+    status.textContent = lastReading || words.empty;
   } catch {
     reportError('connection');
   } finally {

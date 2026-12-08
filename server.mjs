@@ -6,7 +6,7 @@ import { readOfficialQuota } from './quota.mjs';
 const base = '/antigravity-quota/';
 const knownErrors = new Set([
   'api_key', 'access_denied', 'bad_output', 'cli_failed', 'missing_cli',
-  'old_cli', 'sign_in', 'timeout', 'unknown_version',
+  'network', 'old_cli', 'rate_limited', 'service_unavailable', 'sign_in', 'timeout', 'unknown_version',
 ]);
 
 function json(response, status, body) {
