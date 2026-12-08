@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access } from 'node:fs/promises';
+import { access, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 
@@ -98,13 +98,23 @@ function agy(binary, args, timeout) {
   });
 }
 
-export async function readOfficialQuota() {
-  const binary = await findAgy();
+let verifiedBinary;
+
+async function verifyAgyVersion(binary) {
+  const { dev, ino, size, mtimeNs, ctimeNs } = await stat(binary, { bigint: true });
+  const identity = [binary, dev, ino, size, mtimeNs, ctimeNs].join('\0');
+  if (identity === verifiedBinary) return;
   const version = (await agy(binary, ['--version'], 5_000)).match(/\b(\d+)\.(\d+)\.(\d+)\b/);
   if (!version) throw failure('unknown_version');
   const [major, minor, patch] = version.slice(1).map(Number);
   if (major === 0 || (major === 1 && (minor < 5 || (minor === 5 && patch < 22)))) {
     throw failure('old_cli');
   }
+  verifiedBinary = identity;
+}
+
+export async function readOfficialQuota() {
+  const binary = await findAgy();
+  await verifyAgyVersion(binary);
   return parseUsage(await agy(binary, ['usage', '--json'], 30_000));
 }

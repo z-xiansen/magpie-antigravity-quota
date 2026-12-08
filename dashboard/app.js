@@ -134,6 +134,8 @@ function quotaCard(group) {
 }
 
 function reportError(code) {
+  groups.replaceChildren();
+  groups.hidden = true;
   status.dataset.error = '';
   status.textContent = words.errors[code] || words.errors.cli_failed;
 }
@@ -141,9 +143,7 @@ function reportError(code) {
 refresh.addEventListener('click', async () => {
   refresh.disabled = true;
   delete status.dataset.error;
-  status.textContent = words.loading;
-  groups.replaceChildren();
-  groups.hidden = true;
+  status.textContent = groups.hidden ? words.loading : `${words.loading} · ${status.textContent}`;
   try {
     const response = await fetch('refresh', {
       method: 'POST', headers: { 'X-Quota-Token': token },
