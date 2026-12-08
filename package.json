@@ -1,0 +1,29 @@
+{
+  "name": "magpie-antigravity-quota",
+  "version": "0.1.0",
+  "description": "Read Antigravity subscription quotas in Magpie using Google's official CLI.",
+  "type": "module",
+  "main": "index.mjs",
+  "files": ["index.mjs", "quota.mjs", "server.mjs", "page", "dashboard"],
+  "scripts": { "test": "node --test" },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/z-xiansen/magpie-antigravity-quota.git"
+  },
+  "keywords": ["magpie", "magpie-plugin", "magpie-page", "antigravity", "quota"],
+  "magpie": {
+    "name": "Antigravity Quota",
+    "summary": {
+      "en": "Read your subscription quotas with the official agy usage command on this computer.",
+      "zh": "用本机官方 agy usage 命令查看 Antigravity 订阅的模型额度。"
+    },
+    "page": {
+      "title": "Antigravity Quota",
+      "titles": { "zh": "Antigravity 用量", "zh-TW": "Antigravity 用量" },
+      "file": "page/index.html"
+    },
+    "options": { "port": 46187 },
+    "permissions": []
+  }
+}
