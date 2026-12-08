@@ -8,6 +8,7 @@ const words = chinese ? {
   title: 'Antigravity 用量', subtitle: '查看本机 Antigravity CLI 当前账号的订阅额度。',
   refresh: '刷新用量', loading: '正在查询…', empty: '官方 CLI 暂未返回可显示的额度。',
   initial: '点击「刷新用量」读取当前额度。', updated: '上次查询', reset: '重置时间', noReset: '暂无重置时间',
+  inTime: (value) => `约 ${value}后`, underMinute: '不到 1 分钟后', resetDue: '已到预计重置时间',
   weekly: '每周额度', '5h': '5 小时额度', remaining: (value) => `剩余 ${value}`,
   errors: {
     missing_cli: '找不到 Antigravity CLI。请先安装官方 CLI，重新打开 Magpie 后再试。',
@@ -26,6 +27,7 @@ const words = chinese ? {
   title: 'Antigravity Quota', subtitle: 'Subscription quota for the account active in your local Antigravity CLI.',
   refresh: 'Refresh quota', loading: 'Checking quota…', empty: 'The official CLI returned no quota to display.',
   initial: 'Select Refresh quota to read your current limits.', updated: 'Last checked', reset: 'Resets', noReset: 'Reset time unavailable',
+  inTime: (value) => `in about ${value}`, underMinute: 'in less than 1 minute', resetDue: 'Expected reset time reached',
   weekly: 'Weekly limit', '5h': '5-hour limit', remaining: (value) => `${value} remaining`,
   errors: {
     missing_cli: 'Install the official Antigravity CLI, then reopen Magpie.',
@@ -49,6 +51,10 @@ const groups = byId('groups');
 const token = document.querySelector('meta[name="quota-token"]').content;
 const date = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
 const number = new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 2 });
+const [dayUnit, hourUnit, minuteUnit] = ['day', 'hour', 'minute'].map((unit) =>
+  new Intl.NumberFormat(document.documentElement.lang, { style: 'unit', unit, unitDisplay: 'long' }),
+);
+const minuteMs = 60_000;
 document.title = words.title;
 byId('title').textContent = words.title;
 byId('subtitle').textContent = words.subtitle;
@@ -64,6 +70,43 @@ function element(tag, className, text = '') {
   node.className = className;
   node.textContent = text;
   return node;
+}
+
+function timeUntilReset(remainingMs) {
+  if (remainingMs <= 0) return words.resetDue;
+  const minutes = Math.floor(remainingMs / minuteMs);
+  if (!minutes) return words.underMinute;
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days) {
+    const remainder = hours % 24;
+    return words.inTime(remainder ? `${dayUnit.format(days)} ${hourUnit.format(remainder)}` : dayUnit.format(days));
+  }
+  if (hours) {
+    const remainder = minutes % 60;
+    return words.inTime(remainder ? `${hourUnit.format(hours)} ${minuteUnit.format(remainder)}` : hourUnit.format(hours));
+  }
+  return words.inTime(minuteUnit.format(minutes));
+}
+
+function resetLine(resetAt) {
+  if (!resetAt) return element('div', 'reset', words.noReset);
+  const line = element('div', 'reset', `${words.reset} · `);
+  const time = element('time', '', date.format(new Date(resetAt)));
+  time.dateTime = resetAt;
+  const countdown = element('span', 'countdown');
+  countdown.dataset.resetAt = resetAt;
+  line.append(time, countdown);
+  return line;
+}
+
+function updateCountdowns() {
+  const now = Date.now();
+  for (const countdown of groups.querySelectorAll('.countdown')) {
+    const text = ` · ${timeUntilReset(Date.parse(countdown.dataset.resetAt) - now)}`;
+    if (countdown.textContent !== text) countdown.textContent = text;
+  }
 }
 
 function quotaCard(group) {
@@ -84,7 +127,7 @@ function quotaCard(group) {
       bar.setAttribute('aria-label', `${title} · ${words.remaining(value)}`);
       row.append(bar);
     }
-    row.append(element('div', 'reset', window.resetAt ? `${words.reset} · ${date.format(new Date(window.resetAt))}` : words.noReset));
+    row.append(resetLine(window.resetAt));
     card.append(row);
   }
   return card;
@@ -108,6 +151,7 @@ refresh.addEventListener('click', async () => {
     const result = await response.json();
     if (!response.ok) return reportError(result.error);
     groups.replaceChildren(...result.groups.map(quotaCard));
+    updateCountdowns();
     groups.hidden = !result.groups.length;
     status.textContent = groups.hidden ? words.empty : `${words.updated} · ${date.format(new Date(result.checkedAt))}`;
   } catch {
@@ -116,3 +160,5 @@ refresh.addEventListener('click', async () => {
     refresh.disabled = false;
   }
 });
+
+setInterval(updateCountdowns, 30_000);
